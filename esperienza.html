@@ -159,6 +159,9 @@
   .headline{
     margin-top:63px;
     font-size:32px; line-height:47px; letter-spacing:-.01em;
+    /* gli a capo del testo valgono come interruzioni di riga:
+       così il titolo si può incollare come testo semplice, senza <br> */
+    white-space:pre-line;
   }
   /* il payoff di apertura ha interlinea più stretta del resto:
      sono quattro righe brevi, stanno meglio compatte */
