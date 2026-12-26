@@ -139,11 +139,13 @@
   <p class="aiuto">Servono al filtro del portfolio. Per aggiungerne uno nuovo, scrivilo qui sotto.</p>
   <label><input type="text" id="tagnuovo" placeholder="tag nuovo, separati da virgola"></label>
 
-  <h2>il briefing</h2>
-  <label><span>titolo del briefing</span>
-    <input type="text" id="titolo" placeholder="Villa Rosa – Identità per “Cantine in Villa”"></label>
-  <label><span>testo — una riga vuota separa un paragrafo dall'altro</span>
-    <textarea id="testo" rows="8" placeholder="Villa Rosa è una società di catering…"></textarea></label>
+  <h2>la scheda</h2>
+  <label><span>riga d'apertura — cos'è il progetto, in una frase</span>
+    <input type="text" id="apertura" placeholder="Naming, illustrazione e packaging per una gose al sale."></label>
+  <label><span>il vincolo — il problema vero. Scaffale, budget, target, cosa doveva ottenere il pezzo</span>
+    <textarea id="vincolo" rows="5" placeholder="Un'esclusiva di distribuzione deve guadagnarsi lo scaffale contro birrifici con budget maggiori…"></textarea></label>
+  <label><span>la risposta — la scelta visiva e il perché</span>
+    <textarea id="risposta" rows="6" placeholder="Il sale è l'unica cosa che distingue il prodotto, e il sale viene dal mare…"></textarea></label>
   <label><span>attività — una per riga</span>
     <textarea id="attivita" rows="5" placeholder="Art direction e coordinamento del team
 Studio e ideazione della brochure
@@ -384,10 +386,17 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   function righe(id){
     return el(id).value.split('\n').map(function(r){ return r.trim(); }).filter(Boolean);
   }
-  function paragrafi(){
-    return el('testo').value.split(/\n\s*\n/).map(function(p){
+  function paragrafi(id){
+    return el(id).value.split(/\n\s*\n/).map(function(p){
       return p.trim().replace(/\n/g, ' ');
     }).filter(Boolean);
+  }
+  // un blocco "titoletto + paragrafi", vuoto se il campo è vuoto
+  function sezione(titolo, id){
+    var p = paragrafi(id);
+    if (!p.length) { return ''; }
+    return '        <h3 class="pd-sub">' + titolo + '</h3>\n' +
+      p.map(function(x){ return '        <p>' + esc(x) + '</p>\n'; }).join('');
   }
 
   function aggiornaBottone(){
@@ -445,8 +454,10 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
       '        <div class="pd-prop"><dt>key</dt><dd>' + tag.map(esc).join(' · ') + '</dd></div>\n' +
       '      </dl>\n' +
       '      <div class="pd-text">\n' +
-      (el('titolo').value.trim() ? '        <h3 class="pd-sub">il briefing</h3>\n' : '') +
-      paragrafi().map(function(p){ return '        <p>' + esc(p) + '</p>\n'; }).join('') +
+      (el('apertura').value.trim()
+        ? '        <p class="pd-lead">' + esc(el('apertura').value.trim()) + '</p>\n' : '') +
+      sezione('il vincolo', 'vincolo') +
+      sezione('la risposta', 'risposta') +
       (righe('attivita').length
         ? '        <h3 class="pd-sub">attività</h3>\n        <ul class="pd-list">\n' +
           righe('attivita').map(function(a){ return '          <li>' + esc(a) + '</li>\n'; }).join('') +
