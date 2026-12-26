@@ -354,7 +354,31 @@
   .pd-prop:first-child{ border-top:1px solid var(--line); }
   .pd-prop dt{ color:var(--gray); }
   .pd-prop dd{ margin:0; }
-  .pd-text{ max-width:650px; }
+  /* il testo delle schede corre quanto le immagini, non si ferma prima */
+  .pd-text{ max-width:none; }
+  .pd-text p{ line-height:26px; }
+
+  /* l'immagine si apre ingrandita, con le frecce per scorrere la galleria */
+  .pd-gallery img{ cursor:zoom-in; }
+  .lightbox{ position:fixed; inset:0; z-index:200; background:#fff;
+    display:flex; align-items:center; justify-content:center; }
+  .lightbox[hidden]{ display:none; }
+  .lb-img{ max-width:min(92vw,1200px); max-height:86vh; object-fit:contain;
+    display:block; box-shadow:0 18px 60px rgba(0,0,0,.14); }
+  .lb-chiudi, .lb-prec, .lb-succ{ position:absolute; background:none; border:0;
+    cursor:pointer; color:var(--black); line-height:1; padding:14px;
+    font-family:inherit; }
+  .lb-chiudi{ top:16px; right:20px; font-size:26px; }
+  .lb-prec, .lb-succ{ top:50%; transform:translateY(-50%); font-size:40px; }
+  .lb-prec{ left:10px; }
+  .lb-succ{ right:10px; }
+  .lb-conta{ position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+    font-size:11px; letter-spacing:.14em; color:var(--gray); }
+  @media (max-width:900px){
+    .lb-img{ max-width:94vw; max-height:78vh; }
+    .lb-prec, .lb-succ{ font-size:30px; padding:10px; }
+    .lb-prec{ left:0; } .lb-succ{ right:0; }
+  }
   .pd-sub{ font-size:15px; line-height:26px; font-weight:600; color:var(--black); margin:36px 0 10px; }
   .pd-list{ margin:0; padding:0; list-style:none; }
   .pd-list li{ display:flex; gap:12px; margin-bottom:6px; }
@@ -817,6 +841,14 @@
   </div>
 </div>
 
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Immagine ingrandita">
+  <button class="lb-chiudi" type="button" aria-label="Chiudi">&#10005;</button>
+  <button class="lb-prec" type="button" aria-label="Immagine precedente">&#8249;</button>
+  <img class="lb-img" alt="">
+  <button class="lb-succ" type="button" aria-label="Immagine successiva">&#8250;</button>
+  <div class="lb-conta"></div>
+</div>
+
 <script>
   var sidebar = document.getElementById('sidebar');
   var topbar  = document.getElementById('topbar');
@@ -1013,6 +1045,63 @@
   window.addEventListener('scroll', chiediRotazione, { passive:true });
   if(overlay){ overlay.addEventListener('scroll', chiediRotazione, { passive:true }); }
   chiediRotazione();
+
+  // ---- l'immagine ingrandita -------------------------------------------
+  // Le gallerie arrivano quando si apre una scheda, quindi il clic si
+  // ascolta sul documento invece che sulle singole immagini.
+  (function(){
+    var lb = document.getElementById('lightbox');
+    if(!lb){ return; }
+    var grande = lb.querySelector('.lb-img');
+    var conta  = lb.querySelector('.lb-conta');
+    var lista = [], indice = 0;
+
+    function mostra(i){
+      if(!lista.length){ return; }
+      indice = (i + lista.length) % lista.length;
+      grande.src = lista[indice].src;
+      grande.alt = lista[indice].alt || '';
+      conta.textContent = (indice + 1) + ' / ' + lista.length;
+    }
+    function apri(sorgente){
+      var galleria = sorgente.closest('.pd-gallery');
+      lista = galleria
+        ? Array.prototype.slice.call(galleria.querySelectorAll('img'))
+        : [sorgente];
+      lb.hidden = false;
+      mostra(lista.indexOf(sorgente));
+    }
+    function chiudi(){
+      lb.hidden = true;
+      grande.removeAttribute('src');
+    }
+
+    document.addEventListener('click', function(e){
+      var t = e.target;
+      if(t && t.tagName === 'IMG' && t.closest && t.closest('.pd-gallery')){
+        e.preventDefault();
+        apri(t);
+      }
+    });
+    lb.querySelector('.lb-chiudi').addEventListener('click', function(e){
+      e.stopPropagation(); chiudi();
+    });
+    lb.querySelector('.lb-prec').addEventListener('click', function(e){
+      e.stopPropagation(); mostra(indice - 1);
+    });
+    lb.querySelector('.lb-succ').addEventListener('click', function(e){
+      e.stopPropagation(); mostra(indice + 1);
+    });
+    lb.addEventListener('click', chiudi);
+
+    // in cattura, così l'Esc chiude solo questa e non anche la scheda sotto
+    document.addEventListener('keydown', function(e){
+      if(lb.hidden){ return; }
+      if(e.key === 'Escape'){ e.stopPropagation(); chiudi(); }
+      else if(e.key === 'ArrowLeft'){ mostra(indice - 1); }
+      else if(e.key === 'ArrowRight'){ mostra(indice + 1); }
+    }, true);
+  })();
 
 </script>
 
