@@ -152,8 +152,6 @@
   /* esperienza su due colonne: le agenzie a sinistra, il freelancing a destra */
   .due-col{ display:grid; grid-template-columns:1fr 1fr; gap:0 56px; margin-top:54px; }
   .due-col .col{ min-width:0; }
-  .due-col .col::before{ content:''; display:block; height:2px;
-    background:var(--black); margin-bottom:18px; }
   .due-col .exp-titolo{ margin:0 0 4px; font-size:11px; letter-spacing:.14em;
     text-transform:uppercase; color:var(--gray); font-weight:600; }
   .due-col .exp-list{ margin:0; }
@@ -181,8 +179,7 @@
   /* il portfolio va dritto al lavoro: niente frase, niente pittogramma */
   #portfolio hr{ margin-top:0; }
 
-  .cosa-faccio-cap{ padding-bottom:10px; border-bottom:2px solid var(--black);
-    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+  .cosa-faccio-cap{ font-size:11px; letter-spacing:.14em; text-transform:uppercase;
     color:var(--gray); font-weight:600; }
 
   .mark{ width:152px; height:152px; color:var(--black); }
