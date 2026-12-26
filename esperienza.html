@@ -130,7 +130,7 @@
   /* stessa gabbia del contenuto, così la nav parte esattamente sul filo
      del bordo sinistro della colonna di testo */
   .tb-inner{ margin-left:var(--sidebar-w); height:100%; display:flex; align-items:center; }
-  .tb-navwrap{ max-width:var(--content-w); width:100%; margin:0 auto; }
+  .tb-navwrap{ max-width:none; width:100%; margin:0; padding-left:var(--side-pad); }
   .topnav{ display:flex; gap:48px; }
   .topnav a{ color:var(--text); padding-bottom:3px; border-bottom:1.5px solid transparent; }
   .topnav a:hover{ color:var(--black); }
@@ -144,7 +144,44 @@
 
   /* ===================== CONTENUTO (scrollabile, destra) ===================== */
   .content{ margin-left:var(--sidebar-w); }
-  .wrap{ max-width:var(--content-w); margin:0 auto; padding:276px 0 180px; }
+  .wrap{ max-width:960px; margin:0; padding:276px var(--side-pad) 180px; }
+
+  /* un asse solo a sinistra: menù, titoli e contenuto partono tutti dallo stesso
+     punto, alla stessa distanza dal bordo che ha il logo dentro la barra laterale */
+  .headline, .tag, .bio p{ max-width:650px; }
+
+  /* esperienza su due colonne: le agenzie a sinistra, il freelancing a destra */
+  .due-col{ display:grid; grid-template-columns:1fr 1fr; gap:0 56px; margin-top:54px; }
+  .due-col .col{ min-width:0; }
+  .due-col .col::before{ content:''; display:block; height:2px;
+    background:var(--black); margin-bottom:18px; }
+  .due-col .exp-titolo{ margin:0 0 4px; font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--gray); font-weight:600; }
+  .due-col .exp-list{ margin:0; }
+  .due-col .exp-item{ padding:22px 0; border-top:1px solid var(--line); }
+  .due-col .exp-item:first-child{ border-top:none; padding-top:10px; }
+  .due-col .exp-years{ font-size:11px; letter-spacing:.1em; color:var(--gray);
+    margin-bottom:6px; }
+  .due-col .exp-item h3{ font-size:19px; line-height:1.2; margin:0 0 3px; }
+  .due-col .place{ font-size:13px; font-style:italic; color:var(--gray-mid);
+    margin-bottom:10px; }
+  .due-col .exp-brands .label{ font-size:10px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--gray); margin-bottom:3px; }
+  .due-col .exp-brands .list, .due-col .exp-item p{ font-size:12.5px;
+    line-height:1.55; color:var(--gray-mid); }
+
+  /* cosa faccio: i dieci servizi numerati, su due colonne */
+  .service-list{ display:grid; grid-template-columns:1fr 1fr; gap:34px 56px;
+    margin-top:40px; }
+  .service-item{ display:grid; grid-template-columns:34px 1fr; gap:0 14px; margin:0;
+    padding-top:14px; border-top:1px solid var(--line); align-items:start; }
+  .numero{ font-size:13px; font-weight:600; color:var(--yellow); letter-spacing:.04em;
+    line-height:1.5; font-variant-numeric:tabular-nums; }
+  .service-item h3{ font-size:17px; margin:0 0 5px; line-height:1.25; }
+  .service-item p{ font-size:12.5px; line-height:1.6; color:var(--gray-mid); margin:0; }
+  .cosa-faccio-cap{ padding-bottom:10px; border-bottom:2px solid var(--black);
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--gray); font-weight:600; }
 
   .mark{ width:152px; height:152px; color:var(--black); }
   .mark svg{ width:100%; height:100%; display:block; }
@@ -395,7 +432,15 @@
     .lb{ display:none; }
     .work-grid{ grid-template-columns:1fr; }
   }
-</style>
+
+  /* sotto i 900 le due colonne si impilano */
+  @media (max-width:900px){
+    .due-col{ grid-template-columns:1fr; gap:0; margin-top:34px; }
+    .due-col .col + .col{ margin-top:46px; }
+    .service-list{ grid-template-columns:1fr; gap:26px; margin-top:28px; }
+    .headline, .tag, .bio p{ max-width:none; }
+  }
+  </style>
 
 <body>
 
@@ -474,91 +519,96 @@
       <p class="tag">° In My Life</p>
       <hr>
 
-      <h3 class="exp-titolo">esperienze</h3>
-      <div class="exp-list">
-        <div class="exp-item">
-          <div class="exp-years">2016 — OGGI</div>
-          <h3>Flushdesign</h3>
-          <div class="place">Carpi (Mo) · senior art director</div>
-          <div class="exp-brands">
-            <div class="label">principali brands</div>
-            <div class="list">Mitsubishi Electric Hydronic and IT Cooling, Tonno Nostromo, System Logistics, Confindustria Emilia, Senfter (Grandi Salumifici Italiani), Teneroni (Grandi Salumifici Italiani), Giravolte (Grandi Salumifici Italiani), Voilàp holding, Emmegi (Voilàp), Elumatec (Voilàp), Adesital (Gruppo Mapei).</div>
+      <div class="due-col">
+        <div class="col">
+          <h3 class="exp-titolo">esperienze</h3>
+          <div class="exp-list">
+            <div class="exp-item">
+              <div class="exp-years">2016 — OGGI</div>
+              <h3>Flushdesign</h3>
+              <div class="place">Carpi (Mo) · senior art director</div>
+              <div class="exp-brands">
+                <div class="label">principali brands</div>
+                <div class="list">Mitsubishi Electric Hydronic and IT Cooling, Tonno Nostromo, System Logistics, Confindustria Emilia, Senfter (Grandi Salumifici Italiani), Teneroni (Grandi Salumifici Italiani), Giravolte (Grandi Salumifici Italiani), Voilàp holding, Emmegi (Voilàp), Elumatec (Voilàp), Adesital (Gruppo Mapei).</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <div class="exp-years">2013 — 2016</div>
+              <h3>AdmCom</h3>
+              <div class="place">Bologna · senior art director</div>
+              <div class="exp-brands">
+                <div class="label">principali brands</div>
+                <div class="list">Cefla, Wider Yachts, Casinò di Campione, New Tom, Castelli.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <div class="exp-years">2000 — 2008</div>
+              <h3>Grafoincisa</h3>
+              <div class="place">Bologna · addetto alla progettazione grafica e fotolito</div>
+              <div class="exp-brands">
+                <div class="label">principali brands e agenzie</div>
+                <div class="list">Coind Meseta, Camst, Studio Salamanca Design, ABC marketing.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <div class="exp-years">1999 — 2000</div>
+              <h3>Nuova ZB</h3>
+              <div class="place">Bologna · tecnico dell'editoria</div>
+              <div class="exp-brands">
+                <div class="label">principali brands e agenzie</div>
+                <div class="list">Scrigno, LdB, Stile di Bologna, Banco Credito Cooperativo.</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="exp-item">
-          <div class="exp-years">2013 — 2016</div>
-          <h3>AdmCom</h3>
-          <div class="place">Bologna · senior art director</div>
-          <div class="exp-brands">
-            <div class="label">principali brands</div>
-            <div class="list">Cefla, Wider Yachts, Casinò di Campione, New Tom, Castelli.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <div class="exp-years">2000 — 2008</div>
-          <h3>Grafoincisa</h3>
-          <div class="place">Bologna · addetto alla progettazione grafica e fotolito</div>
-          <div class="exp-brands">
-            <div class="label">principali brands e agenzie</div>
-            <div class="list">Coind Meseta, Camst, Studio Salamanca Design, ABC marketing.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <div class="exp-years">1999 — 2000</div>
-          <h3>Nuova ZB</h3>
-          <div class="place">Bologna · tecnico dell'editoria</div>
-          <div class="exp-brands">
-            <div class="label">principali brands e agenzie</div>
-            <div class="list">Scrigno, LdB, Stile di Bologna, Banco Credito Cooperativo.</div>
-          </div>
-        </div>
-      </div>
-
-      <h3 class="exp-titolo">freelancing</h3>
-      <div class="exp-list">
-        <div class="exp-item">
-          <div class="exp-years">2013 — 2016</div>
-          <h3>Birra di Classe</h3>
-          <div class="place">distribuzione birra artigianale italiana</div>
-          <div class="exp-brands">
-            <div class="list">art direction; materiali vari di comunicazione; branding e positioning; stand fiera e pub concept; consulenza di comunicazione per i microbirrifici associati; packaging e illustrazioni.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <div class="exp-years">2010 — 2012</div>
-          <h3>Touchè</h3>
-          <div class="place">agenzia di comunicazione</div>
-          <div class="exp-brands">
-            <div class="list">collaborazione su progetti di autopromozione; cataloghi, advertising.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <div class="exp-years">2009 — 2015</div>
-          <h3>Atos Lombardini</h3>
-          <div class="place">moda e lusso — abbigliamento</div>
-          <div class="exp-brands">
-            <div class="list">direzione artistica e creativa; look-book stagionali; packaging; direzione e assistenza fotografo in fase di shooting; postproduzioni fotografiche avanzate.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <h3>Marzocchi</h3>
-          <div class="place">forcelle per biciclette</div>
-          <div class="exp-brands">
-            <div class="list">art direction; cataloghi prodotti; branding prodotti, fotoritocco.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <h3>Guess by Marciano</h3>
-          <div class="place">moda e lusso — abbigliamento</div>
-          <div class="exp-brands">
-            <div class="list">art direction; brochures.</div>
-          </div>
-        </div>
-        <div class="exp-item">
-          <h3>Comune di San Giovanni in Persiceto</h3>
-          <div class="place">ente pubblico</div>
-          <div class="exp-brands">
-            <div class="list">collaborazioni varie con ufficio stampa ed ente eventi e cultura.</div>
+        <div class="col">
+          <h3 class="exp-titolo">freelancing</h3>
+          <div class="exp-list">
+            <div class="exp-item">
+              <div class="exp-years">2013 — 2016</div>
+              <h3>Birra di Classe</h3>
+              <div class="place">distribuzione birra artigianale italiana</div>
+              <div class="exp-brands">
+                <div class="list">art direction; materiali vari di comunicazione; branding e positioning; stand fiera e pub concept; consulenza di comunicazione per i microbirrifici associati; packaging e illustrazioni.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <div class="exp-years">2010 — 2012</div>
+              <h3>Touchè</h3>
+              <div class="place">agenzia di comunicazione</div>
+              <div class="exp-brands">
+                <div class="list">collaborazione su progetti di autopromozione; cataloghi, advertising.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <div class="exp-years">2009 — 2015</div>
+              <h3>Atos Lombardini</h3>
+              <div class="place">moda e lusso — abbigliamento</div>
+              <div class="exp-brands">
+                <div class="list">direzione artistica e creativa; look-book stagionali; packaging; direzione e assistenza fotografo in fase di shooting; postproduzioni fotografiche avanzate.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <h3>Marzocchi</h3>
+              <div class="place">forcelle per biciclette</div>
+              <div class="exp-brands">
+                <div class="list">art direction; cataloghi prodotti; branding prodotti, fotoritocco.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <h3>Guess by Marciano</h3>
+              <div class="place">moda e lusso — abbigliamento</div>
+              <div class="exp-brands">
+                <div class="list">art direction; brochures.</div>
+              </div>
+            </div>
+            <div class="exp-item">
+              <h3>Comune di San Giovanni in Persiceto</h3>
+              <div class="place">ente pubblico</div>
+              <div class="exp-brands">
+                <div class="list">collaborazioni varie con ufficio stampa ed ente eventi e cultura.</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
