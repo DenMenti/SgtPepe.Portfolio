@@ -160,7 +160,7 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   </div>
   <input type="file" id="file" accept="image/*" multiple class="nascosto">
   <ul id="elenco"></ul>
-  <p class="aiuto">La prima immagine diventa la copertina nella griglia. Si riordinano trascinandole.</p>
+  <p class="aiuto">La prima immagine diventa la copertina nella griglia. Si riordinano trascinandole. Trascinale pure grandi come escono dal render: le rimpicciolisce e le comprime questa pagina.</p>
   <p class="peso" id="peso"></p>
 
   <hr>
@@ -219,8 +219,16 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
 
   var MARK = '<div data-spin="semi" class="mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 754 760"><g><path d="M296.651,169.479a158.19,158.19,0,0,0,316.38,0H818.54c0,200.872-162.843,363.7-363.7,363.7-200.872,0-363.7-162.826-363.7-363.7Z" transform="translate(-77.842 28.672)" fill="currentColor"/></g></svg></div>';
 
-  var LARG_GALLERIA = 1400, QUAL_GALLERIA = 0.82;
-  var LARG_COPERTINA = 1000, QUAL_COPERTINA = 0.80;
+  // galleria: lato lungo max 1400, verticali max 1500 d'altezza, tetto per immagine
+  var LARG_GALLERIA = 1400, ALT_GALLERIA = 1500, QUAL_GALLERIA = 0.84, TETTO_GALLERIA = 320;
+  var LARG_COPERTINA = 1000, ALT_COPERTINA = 1200, QUAL_COPERTINA = 0.82, TETTO_COPERTINA = 130;
+
+  // WebP dove c'e (pesa un terzo meno del JPEG a parita di resa), se no JPEG
+  var TIPO = (function(){
+    var c = document.createElement('canvas'); c.width = c.height = 1;
+    try { return c.toDataURL('image/webp').indexOf('data:image/webp') === 0 ? 'image/webp' : 'image/jpeg'; }
+    catch(e){ return 'image/jpeg'; }
+  })();
 
   var el = function(id){ return document.getElementById(id); };
   var immagini = [];          // { nome, grande, piccola, w, h }
@@ -247,8 +255,8 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   });
 
   // ---------- immagini ----------
-  function ridimensiona(img, maxW, qual){
-    var scala = Math.min(1, maxW / img.naturalWidth);
+  function ridimensiona(img, maxW, maxH, qual, tetto){
+    var scala = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
     var w = Math.round(img.naturalWidth * scala);
     var h = Math.round(img.naturalHeight * scala);
     var cv = document.createElement('canvas');
@@ -256,7 +264,13 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
     var cx = cv.getContext('2d');
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
     cx.drawImage(img, 0, 0, w, h);
-    return { dato: cv.toDataURL('image/jpeg', qual), w: w, h: h };
+    var q = qual, dato = cv.toDataURL(TIPO, q);
+    // se sfora il tetto scendo di qualita, ma non sotto 0.56: li si vede
+    while (tetto && kb(dato) > tetto && q > 0.57){
+      q = Math.round((q - 0.06) * 100) / 100;
+      dato = cv.toDataURL(TIPO, q);
+    }
+    return { dato: dato, w: w, h: h, q: q };
   }
 
   function leggi(file){
@@ -270,7 +284,8 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
           var tmp = new Image();
           tmp.onload = function(){
             risolvi({ nome:file.name, grande:lettore.result, piccola:lettore.result,
-                      w:tmp.naturalWidth, h:tmp.naturalHeight, gif:true });
+                      w:tmp.naturalWidth, h:tmp.naturalHeight, gif:true,
+                      wo:tmp.naturalWidth, ho:tmp.naturalHeight, orig:file.size });
           };
           tmp.onerror = function(){ rifiuta(new Error('GIF illeggibile')); };
           tmp.src = lettore.result;
@@ -279,9 +294,10 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
         var img = new Image();
         img.onerror = function(){ rifiuta(new Error('immagine illeggibile')); };
         img.onload = function(){
-          var g = ridimensiona(img, LARG_GALLERIA, QUAL_GALLERIA);
-          var p = ridimensiona(img, LARG_COPERTINA, QUAL_COPERTINA);
-          risolvi({ nome:file.name, grande:g.dato, piccola:p.dato, w:g.w, h:g.h });
+          var g = ridimensiona(img, LARG_GALLERIA, ALT_GALLERIA, QUAL_GALLERIA, TETTO_GALLERIA);
+          var p = ridimensiona(img, LARG_COPERTINA, ALT_COPERTINA, QUAL_COPERTINA, TETTO_COPERTINA);
+          risolvi({ nome:file.name, grande:g.dato, piccola:p.dato, w:g.w, h:g.h,
+                    wo:img.naturalWidth, ho:img.naturalHeight, orig:file.size, q:g.q });
         };
         img.src = lettore.result;
       };
@@ -302,6 +318,7 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   }
 
   function kb(s){ return Math.round(s.length * 0.75 / 1024); }
+  function peso(k){ return k >= 1024 ? (k/1024).toFixed(1).replace('.', ',') + ' MB' : k + ' kB'; }
 
   function disegna(){
     var ul = el('elenco');
@@ -314,7 +331,11 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
         '<span class="maniglia">⋮⋮</span>' +
         '<img src="' + im.piccola + '" alt="">' +
         '<span class="info"><b>' + (n === 0 ? 'copertina — ' : '') + im.nome + '</b>' +
-        '<small>' + im.w + '×' + im.h + (im.gif ? ' · GIF animata' : '') + ' · ' + kb(im.grande) + ' kB</small></span>' +
+        '<small>' + (im.gif
+            ? im.w + '×' + im.h + ' · GIF animata · ' + peso(kb(im.grande))
+            : im.wo + '×' + im.ho + ' → ' + im.w + '×' + im.h +
+              ' · ' + peso(Math.round(im.orig/1024)) + ' → ' + peso(kb(im.grande))) +
+        '</small></span>' +
         '<button class="via" title="Togli" aria-label="Togli ' + im.nome + '">×</button>';
       li.querySelector('.via').addEventListener('click', function(){
         immagini.splice(n, 1); disegna(); aggiornaBottone();
@@ -322,9 +343,13 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
       ul.appendChild(li);
     });
     var tot = immagini.reduce(function(s, i){ return s + kb(i.grande); }, 0);
+    var prima = immagini.reduce(function(s, i){ return s + Math.round((i.orig||0)/1024); }, 0);
+    var nonGif = immagini.filter(function(i){ return !i.gif; }).length;
     el('peso').innerHTML = immagini.length
-      ? 'La galleria peserà <b>' + tot + ' kB</b> in ' + immagini.length + ' immagini.' +
-        (tot > 1800 ? ' <span class="avviso">È parecchio: sopra il mega e mezzo la scheda si apre lenta.</span>' : '')
+      ? 'La galleria peserà <b>' + peso(tot) + '</b> in ' + immagini.length + ' immagini' +
+        (prima > tot ? ', da ' + peso(prima) + ' di partenza' : '') + '.' +
+        (nonGif ? ' Formato ' + (TIPO === 'image/webp' ? 'WebP' : 'JPEG') + '.' : '') +
+        (tot > 2500 ? ' <span class="avviso">È parecchio: oltre i 2,5 MB la scheda si apre lenta sul telefono. Togline qualcuna.</span>' : '')
       : '';
   }
 
