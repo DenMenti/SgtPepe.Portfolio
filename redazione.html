@@ -101,6 +101,27 @@
     .coppia{ grid-template-columns:1fr; }
     .wrap{ padding:36px 16px 90px; }
   }
+  /* --- modi, collegamento, elenco schede --- */
+  .modi{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 18px; }
+  .modo{ font:inherit; font-size:13px; padding:7px 14px; border:1px solid var(--line);
+    background:#fff; border-radius:999px; cursor:pointer; color:var(--gray-mid); }
+  .modo.attivo{ background:var(--black); border-color:var(--black); color:#fff; }
+  .conn{ border:1px solid var(--line); border-radius:6px; padding:12px 14px; margin:0 0 26px; font-size:13px; }
+  .conn summary{ cursor:pointer; font-weight:600; }
+  .conn summary span{ font-weight:400; color:var(--gray-mid); margin-left:8px; }
+  .conn.ok summary span{ color:#1a7f37; }
+  .schede{ list-style:none; margin:16px 0 0; padding:0; }
+  .schede li{ display:flex; align-items:center; gap:14px; padding:10px 0;
+    border-top:1px solid var(--line); }
+  .schede img{ width:68px; height:46px; object-fit:cover; border-radius:3px; background:#f2f2f2; flex:none; }
+  .schede .info{ flex:1; min-width:0; }
+  .schede .info b{ display:block; font-size:15px; font-weight:600; }
+  .schede .info small{ color:var(--gray-mid); }
+  .schede .maniglia{ cursor:grab; color:var(--gray); user-select:none; }
+  .schede li.trascina{ opacity:.4; }
+  .lavoro{ font-size:13px; color:var(--gray-mid); margin:14px 0 0; }
+  .lavoro.rosso{ color:#b42318; }
+
 </style>
 </head>
 <body>
@@ -110,6 +131,43 @@
   <p class="sottotitolo">Si compila una scheda, si trascinano le immagini, escono i due pezzi da caricare su GitHub.<br>Questa pagina non tocca niente da sola: produce file, li carichi tu.</p>
 
   <hr>
+
+  <div class="modi" id="modi">
+    <button type="button" class="modo attivo" data-modo="nuova">nuova scheda</button>
+    <button type="button" class="modo" data-modo="modifica">modifica una scheda</button>
+    <button type="button" class="modo" data-modo="griglia">ordina la griglia</button>
+  </div>
+
+  <details class="conn" id="conn" open>
+    <summary>collegamento a GitHub <span id="connStato">non collegato</span></summary>
+    <p class="aiuto" style="margin-top:12px;">Con un token la redazione scrive da sola nel repository: niente download, niente caricamento a mano. Il token resta solo in questo browser.</p>
+    <div class="coppia">
+      <label><span>token</span><input type="password" id="token" placeholder="github_pat_&hellip;" autocomplete="off"></label>
+      <label><span>&nbsp;</span>
+        <span class="bottoni" style="margin:0;">
+          <button type="button" class="azione chiaro" id="collega">Collega</button>
+          <button type="button" class="azione chiaro" id="scollega">Dimentica</button>
+        </span>
+      </label>
+    </div>
+    <p class="aiuto">Si crea su <code>github.com/settings/personal-access-tokens</code>: token <i>fine-grained</i>, solo il repository <code>SgtPepe.Portfolio</code>, permesso <b>Contents: Read and write</b>, scadenza breve. Non serve altro.</p>
+  </details>
+
+  <div id="pannelloElenco" class="nascosto">
+    <h2>le schede online</h2>
+    <p class="lavoro" id="statoElenco">Serve il collegamento a GitHub qui sopra.</p>
+    <ul class="schede" id="schede"></ul>
+  </div>
+
+  <div id="pannelloGriglia" class="nascosto">
+    <h2>ordine nella griglia</h2>
+    <p class="aiuto">Si riordinano trascinandole: la prima della lista &egrave; la prima del portfolio.</p>
+    <p class="lavoro" id="statoOrdine">Serve il collegamento a GitHub qui sopra.</p>
+    <ul class="schede" id="ordine"></ul>
+    <div class="bottoni"><button type="button" class="azione" id="salvaOrdine" disabled>Salva l'ordine</button></div>
+  </div>
+
+  <div id="formScheda">
 
   <h2>il progetto</h2>
 
@@ -166,9 +224,11 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   <hr>
 
   <div class="bottoni">
-    <button class="azione" id="genera" disabled>Genera la scheda</button>
+    <button class="azione" id="salvaGh" disabled>Salva su GitHub</button>
+    <button class="azione chiaro" id="genera" disabled>Genera i pezzi da caricare a mano</button>
     <button class="azione chiaro" id="pulisci">Ricomincia</button>
   </div>
+  <p class="lavoro" id="statoSalva"></p>
 
   <div class="esito nascosto" id="esito">
     <h2>da caricare su GitHub</h2>
@@ -206,6 +266,8 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
       </div>
     </div>
   </div>
+
+  </div><!-- /formScheda -->
 
 </div>
 
@@ -425,13 +487,19 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   }
 
   function aggiornaBottone(){
-    el('genera').disabled = !(el('nome').value.trim() && el('slug').value.trim() && immagini.length);
+    var pronta = !!(el('nome').value.trim() && el('slug').value.trim() && immagini.length);
+    el('genera').disabled = !pronta;
+    var sg = el('salvaGh');
+    if (sg){
+      sg.disabled = !(pronta && gettone);
+      sg.textContent = inModifica ? 'Salva la modifica su GitHub' : 'Salva su GitHub';
+    }
   }
   ['nome','slug','cliente'].forEach(function(id){
     el(id).addEventListener('input', aggiornaBottone);
   });
 
-  el('genera').addEventListener('click', function(){
+  function costruisci(){
     var slug = slugifica(el('slug').value) || slugifica(el('nome').value);
     var nome = el('nome').value.trim();
     var cliente = el('cliente').value.trim() || '—';
@@ -494,10 +562,15 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
       '    </article>';
 
     prodotti = { slug: slug, galleria: galleria, griglia: griglia, pannello: pannello };
-    el('outGriglia').value = griglia;
-    el('outPannello').value = pannello;
-    [].forEach.call(document.querySelectorAll('.nomefile'), function(s){ s.textContent = slug; });
-    [].forEach.call(document.querySelectorAll('.nomepercorso'), function(s){ s.textContent = 'schede/' + slug + '.html'; });
+    return prodotti;
+  }
+
+  el('genera').addEventListener('click', function(){
+    var r = costruisci();
+    el('outGriglia').value = r.griglia;
+    el('outPannello').value = r.pannello;
+    [].forEach.call(document.querySelectorAll('.nomefile'), function(s){ s.textContent = r.slug; });
+    [].forEach.call(document.querySelectorAll('.nomepercorso'), function(s){ s.textContent = 'schede/' + r.slug + '.html'; });
     el('esito').classList.remove('nascosto');
     el('esito').scrollIntoView({ behavior:'smooth', block:'start' });
   });
@@ -534,12 +607,457 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
   el('pulisci').addEventListener('click', function(){
     if (!confirm('Si butta via tutto e si ricomincia?')) return;
     immagini = []; prodotti = {}; slugToccato = false;
+    inModifica = null; immaginiOnline = null; dillo('statoSalva', '');
     [].forEach.call(document.querySelectorAll('input[type=text], input[type=number], textarea'), function(i){ i.value = ''; });
     [].forEach.call(document.querySelectorAll('#tagbox input'), function(i){ i.checked = false; });
     disegna(); aggiornaBottone();
     el('esito').classList.add('nascosto');
     window.scrollTo({ top:0, behavior:'smooth' });
   });
+
+  // ======================= collegamento a GitHub =======================
+
+  var REPO = 'DenMenti/SgtPepe.Portfolio', RAMO = 'main';
+  var CHIAVE = 'sgtpepe-gh';
+  var gettone = '';
+  var schede = [];            // le nove schede lette dal portfolio
+  var fileRepo = {};          // percorso -> testo, come sta online
+  var inModifica = null;      // slug della scheda aperta in modifica
+  var immaginiOnline = null;  // le src della galleria com'erano, per non ricaricarla a vuoto
+  var alberoLetto = null;     // com'era il repository quando l'ho letto
+
+  function api(percorso, opzioni){
+    opzioni = opzioni || {};
+    var h = { 'Authorization': 'Bearer ' + gettone,
+              'Accept': 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28' };
+    for (var k in (opzioni.headers || {})) h[k] = opzioni.headers[k];
+    opzioni.headers = h;
+    return fetch('https://api.github.com/repos/' + REPO + percorso, opzioni).then(function(r){
+      if (!r.ok){
+        return r.text().then(function(x){
+          var m = x; try { m = JSON.parse(x).message || x; } catch(e){}
+          throw new Error(r.status + ' — ' + m);
+        });
+      }
+      return r.status === 204 ? null : r.json();
+    });
+  }
+
+  function blobTesto(sha){
+    return fetch('https://api.github.com/repos/' + REPO + '/git/blobs/' + sha, {
+      headers: { 'Authorization': 'Bearer ' + gettone, 'Accept': 'application/vnd.github.raw' }
+    }).then(function(r){
+      if (!r.ok) throw new Error('blob ' + r.status);
+      return r.text();
+    });
+  }
+
+  function dillo(id, testo, male){
+    var e = el(id); if (!e) return;
+    e.textContent = testo || '';
+    e.classList.toggle('rosso', !!male);
+  }
+
+  function statoCollegato(ok, testo){
+    el('conn').classList.toggle('ok', ok);
+    el('connStato').textContent = testo;
+    aggiornaBottone();
+  }
+
+  function collega(nuovo){
+    gettone = (nuovo || '').trim();
+    if (!gettone){ statoCollegato(false, 'non collegato'); return Promise.resolve(false); }
+    statoCollegato(false, 'controllo…');
+    return api('').then(function(r){
+      localStorage.setItem(CHIAVE, gettone);
+      statoCollegato(true, 'collegato a ' + r.full_name);
+      el('conn').open = false;
+      return caricaRepo();
+    }).then(function(){ return true; })
+      .catch(function(e){
+        gettone = '';
+        statoCollegato(false, 'non ha funzionato: ' + e.message);
+        return false;
+      });
+  }
+
+  el('collega').addEventListener('click', function(){ collega(el('token').value); });
+  el('scollega').addEventListener('click', function(){
+    localStorage.removeItem(CHIAVE); gettone = ''; el('token').value = '';
+    schede = []; fileRepo = {};
+    statoCollegato(false, 'non collegato');
+    dillo('statoElenco', 'Serve il collegamento a GitHub qui sopra.');
+    dillo('statoOrdine', 'Serve il collegamento a GitHub qui sopra.');
+    el('schede').innerHTML = ''; el('ordine').innerHTML = '';
+    el('salvaOrdine').disabled = true;
+  });
+
+  // ======================= lettura del portfolio =======================
+
+  function blocchi(testo, classe){
+    var re = new RegExp('<article class="' + classe + '"', 'g'), m, out = [];
+    while ((m = re.exec(testo))){
+      var fine = testo.indexOf('</article>', m.index) + 10;
+      // mi prendo anche il rientro della riga, se no il blocco nuovo lo raddoppia
+      var inizio = m.index;
+      while (inizio > 0 && (testo.charAt(inizio-1) === ' ' || testo.charAt(inizio-1) === '\t')) inizio--;
+      out.push({ inizio: inizio, fine: fine, testo: testo.slice(inizio, fine) });
+      re.lastIndex = fine;
+    }
+    return out;
+  }
+
+  function testoDi(n){ return n ? n.textContent.trim() : ''; }
+
+  function leggiScheda(bw, bp){
+    var dw = new DOMParser().parseFromString(bw.testo, 'text/html');
+    var dp = new DOMParser().parseFromString(bp.testo, 'text/html');
+    var apri = dw.querySelector('.work-open');
+    var meta = dw.querySelectorAll('.work-meta span');
+    var sez = {};
+    [].forEach.call(dp.querySelectorAll('.pd-text h3.pd-sub'), function(h){
+      var par = [], n = h.nextElementSibling;
+      while (n && n.tagName === 'P'){ par.push(n.textContent.trim()); n = n.nextElementSibling; }
+      sez[h.textContent.trim()] = par;
+    });
+    var crediti = [], dl = dp.querySelector('.credits-list');
+    if (dl){
+      var dt = dl.querySelectorAll('dt'), dd = dl.querySelectorAll('dd');
+      for (var k = 0; k < dt.length; k++){
+        crediti.push(testoDi(dt[k]) + ': ' + testoDi(dd[k]));
+      }
+    }
+    var cop = '';
+    [].forEach.call(dp.querySelectorAll('.pd-prop'), function(d){
+      if (testoDi(d.querySelector('dt')) === '\u00a9') cop = testoDi(d.querySelector('dd'));
+    });
+    return {
+      slug: apri ? apri.getAttribute('data-pd') : '',
+      nome: testoDi(dw.querySelector('h3')),
+      cliente: testoDi(meta[0]),
+      anno: testoDi(meta[1]),
+      sommario: testoDi(dw.querySelector('.client')),
+      tag: [].map.call(dw.querySelectorAll('.tags span'), testoDi),
+      credito: cop,
+      copertina: (dw.querySelector('.work-frame img') || {}).src ||
+                 (dw.querySelector('.work-frame img') || { getAttribute: function(){ return ''; } }).getAttribute('src'),
+      apertura: testoDi(dp.querySelector('.pd-lead')),
+      vincolo: (sez['il vincolo'] || []).join('\n\n'),
+      risposta: (sez['la risposta'] || []).join('\n\n'),
+      attivita: [].map.call(dp.querySelectorAll('.pd-list li'), testoDi).join('\n'),
+      team: crediti.join('\n')
+    };
+  }
+
+  function caricaRepo(){
+    dillo('statoElenco', 'leggo il portfolio…');
+    dillo('statoOrdine', 'leggo il portfolio…');
+    return api('/git/trees/' + RAMO + '?recursive=1').then(function(albero){
+      alberoLetto = albero.sha;
+      var voci = {};
+      albero.tree.forEach(function(v){ voci[v.path] = v.sha; });
+      fileRepo = { _sha: voci };
+      return Promise.all(['portfolio.html', 'sorgente/index.html'].map(function(f){
+        return blobTesto(voci[f]).then(function(testo){ fileRepo[f] = testo; });
+      }));
+    }).then(function(){
+      var t = fileRepo['portfolio.html'];
+      var bw = blocchi(t, 'work'), bp = blocchi(t, 'pd');
+      var perSlug = {};
+      bp.forEach(function(b){
+        var m = b.testo.match(/id="pd-([a-z0-9-]+)"/);
+        if (m) perSlug[m[1]] = b;
+      });
+      schede = bw.map(function(b){
+        var m = b.testo.match(/data-pd="([a-z0-9-]+)"/);
+        var p = m && perSlug[m[1]];
+        return p ? leggiScheda(b, p) : null;
+      }).filter(Boolean);
+      dillo('statoElenco', schede.length + ' schede. Clic su una per aprirla.');
+      dillo('statoOrdine', 'Trascina per cambiare ordine, poi salva.');
+      disegnaElenco(); disegnaOrdine();
+      el('salvaOrdine').disabled = false;
+    }).catch(function(e){
+      dillo('statoElenco', 'non ci riesco: ' + e.message, true);
+      dillo('statoOrdine', 'non ci riesco: ' + e.message, true);
+    });
+  }
+
+  function disegnaElenco(){
+    var ul = el('schede'); ul.innerHTML = '';
+    schede.forEach(function(s){
+      var li = document.createElement('li');
+      li.innerHTML = '<img src="' + s.copertina + '" alt="">' +
+        '<span class="info"><b>' + esc(s.nome) + '</b><small>' + esc(s.cliente) + ' · ' + esc(s.anno) + '</small></span>' +
+        '<button type="button" class="azione chiaro" data-apri="' + s.slug + '">Apri</button>';
+      ul.appendChild(li);
+    });
+  }
+
+  // ======================= apertura di una scheda =======================
+
+  function apriScheda(slug){
+    var s = null;
+    schede.forEach(function(x){ if (x.slug === slug) s = x; });
+    if (!s) return;
+    dillo('statoSalva', 'carico le immagini della galleria…');
+    el('nome').value = s.nome;
+    slugToccato = true;
+    el('slug').value = s.slug;
+    el('cliente').value = s.cliente === '\u2014' ? '' : s.cliente;
+    el('anno').value = s.anno;
+    el('credito').value = s.credito;
+    el('sommario').value = s.sommario;
+    el('apertura').value = s.apertura;
+    el('vincolo').value = s.vincolo;
+    el('risposta').value = s.risposta;
+    el('attivita').value = s.attivita;
+    el('team').value = s.team;
+    [].forEach.call(document.querySelectorAll('#tagbox input'), function(i){
+      i.checked = s.tag.indexOf(i.value) >= 0;
+    });
+    el('tagnuovo').value = s.tag.filter(function(x){ return TAG.indexOf(x) < 0; }).join(', ');
+    immagini = [];
+    immaginiOnline = null;
+    inModifica = slug;
+    el('esito').classList.add('nascosto');
+    mostraModo('modifica', true);
+
+    var sha = fileRepo._sha['schede/' + slug + '.html'];
+    if (!sha){ dillo('statoSalva', 'la galleria non esiste ancora.', true); disegna(); aggiornaBottone(); return; }
+    blobTesto(sha).then(function(html){
+      var d = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+      immagini = [].map.call(d.querySelectorAll('img'), function(im, n){
+        return { nome: slug + '-' + (n+1), grande: im.getAttribute('src'),
+                 piccola: n === 0 ? s.copertina : im.getAttribute('src'),
+                 w: +im.getAttribute('width') || 0, h: +im.getAttribute('height') || 0,
+                 orig: 0, online: true, copOrig: n === 0 ? s.copertina : null };
+      });
+      immaginiOnline = immagini.map(function(x){ return x.grande; });
+      disegna(); aggiornaBottone();
+      dillo('statoSalva', immagini.length + ' immagini caricate. Modifica e salva.');
+    }).catch(function(e){ dillo('statoSalva', 'galleria non letta: ' + e.message, true); });
+  }
+
+  el('schede').addEventListener('click', function(e){
+    var b = e.target.closest('[data-apri]');
+    if (b) apriScheda(b.getAttribute('data-apri'));
+  });
+
+  // se la prima immagine non ha gia una copertina sua, la ricavo dalla grande
+  function copertinaDi(im){
+    if (im.copOrig) return Promise.resolve(im.copOrig);
+    if (!im.online) return Promise.resolve(im.piccola);
+    return new Promise(function(ok, no){
+      var img = new Image();
+      img.onerror = function(){ no(new Error('copertina non ricavabile')); };
+      img.onload = function(){
+        ok(ridimensiona(img, LARG_COPERTINA, ALT_COPERTINA, QUAL_COPERTINA, TETTO_COPERTINA).dato);
+      };
+      img.src = im.grande;
+    });
+  }
+
+  // ======================= salvataggio =======================
+
+  function sostituisci(testo, slug, griglia, pannello){
+    var bw = blocchi(testo, 'work'), bp = blocchi(testo, 'pd');
+    var tw = null, tp = null;
+    bw.forEach(function(b){ if (b.testo.indexOf('data-pd="' + slug + '"') >= 0) tw = b; });
+    bp.forEach(function(b){ if (b.testo.indexOf('id="pd-' + slug + '"') >= 0) tp = b; });
+    if (!tw || !tp) return null;
+    // dal fondo, cosi gli indici restano validi
+    if (tp.inizio > tw.inizio){
+      testo = testo.slice(0, tp.inizio) + pannello + testo.slice(tp.fine);
+      testo = testo.slice(0, tw.inizio) + griglia + testo.slice(tw.fine);
+    } else {
+      testo = testo.slice(0, tw.inizio) + griglia + testo.slice(tw.fine);
+      testo = testo.slice(0, tp.inizio) + pannello + testo.slice(tp.fine);
+    }
+    return testo;
+  }
+
+  function aggiunge(testo, griglia, pannello){
+    var bw = blocchi(testo, 'work'), bp = blocchi(testo, 'pd');
+    if (!bw.length || !bp.length) return null;
+    var ultimoW = bw[bw.length-1], ultimoP = bp[bp.length-1];
+    if (ultimoP.fine > ultimoW.fine){
+      testo = testo.slice(0, ultimoP.fine) + '\n\n' + pannello + testo.slice(ultimoP.fine);
+      testo = testo.slice(0, ultimoW.fine) + '\n' + griglia + testo.slice(ultimoW.fine);
+    } else {
+      testo = testo.slice(0, ultimoW.fine) + '\n' + griglia + testo.slice(ultimoW.fine);
+      testo = testo.slice(0, ultimoP.fine) + '\n\n' + pannello + testo.slice(ultimoP.fine);
+    }
+    return testo;
+  }
+
+  function committa(cambi, messaggio){
+    var shaRef, shaAlbero;
+    return api('/git/ref/heads/' + RAMO).then(function(r){
+      shaRef = r.object.sha;
+      return api('/git/commits/' + shaRef);
+    }).then(function(c){
+      shaAlbero = c.tree.sha;
+      if (alberoLetto && shaAlbero !== alberoLetto){
+        throw new Error('il repository è cambiato dopo che l\u2019ho letto: ricarica la pagina prima di salvare');
+      }
+      return Promise.all(Object.keys(cambi).map(function(percorso){
+        if (cambi[percorso] === null) return { path: percorso, mode: '100644', type: 'blob', sha: null };
+        return api('/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: cambi[percorso], encoding: 'utf-8' }) })
+          .then(function(b){ return { path: percorso, mode: '100644', type: 'blob', sha: b.sha }; });
+      }));
+    }).then(function(voci){
+      return api('/git/trees', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ base_tree: shaAlbero, tree: voci }) });
+    }).then(function(a){
+      return api('/git/commits', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: messaggio, tree: a.sha, parents: [shaRef] }) });
+    }).then(function(c){
+      return api('/git/refs/heads/' + RAMO, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sha: c.sha }) });
+    });
+  }
+
+  el('salvaGh').addEventListener('click', function(){
+    if (!gettone || !immagini.length) return;
+    el('salvaGh').disabled = true;
+    dillo('statoSalva', 'preparo la copertina…');
+    copertinaDi(immagini[0]).then(function(cop){
+      immagini[0].piccola = cop;
+      var r = costruisci();
+      var cambi = {};
+      var uguali = immaginiOnline && immaginiOnline.length === immagini.length &&
+                   immagini.every(function(x, n){ return x.grande === immaginiOnline[n]; });
+      // la galleria pesa: la riscrivo solo se le immagini sono davvero cambiate
+      if (!uguali || inModifica !== r.slug) cambi['schede/' + r.slug + '.html'] = r.galleria + '\n';
+      ['portfolio.html', 'sorgente/index.html'].forEach(function(f){
+        var nuovo = inModifica
+          ? sostituisci(fileRepo[f], inModifica, r.griglia, r.pannello)
+          : aggiunge(fileRepo[f], r.griglia, r.pannello);
+        if (nuovo === null) throw new Error('in ' + f + ' non trovo dove mettere la scheda');
+        cambi[f] = nuovo;
+      });
+      // se lo slug e cambiato, la vecchia galleria va tolta
+      if (inModifica && inModifica !== r.slug) cambi['schede/' + inModifica + '.html'] = null;
+      dillo('statoSalva', 'salvo su GitHub…');
+      return committa(cambi, (inModifica ? 'Modifica scheda: ' : 'Nuova scheda: ') + r.slug);
+    }).then(function(){
+      dillo('statoSalva', 'fatto. Fra due o tre minuti è online.');
+      return caricaRepo();
+    }).catch(function(e){
+      dillo('statoSalva', 'non ha funzionato: ' + e.message + ' — non è stato cambiato niente.', true);
+    }).then(function(){ aggiornaBottone(); });
+  });
+
+  // ======================= ordine della griglia =======================
+
+  var ordine = [];
+
+  function disegnaOrdine(){
+    ordine = schede.map(function(s){ return s.slug; });
+    var ul = el('ordine'); ul.innerHTML = '';
+    schede.forEach(function(s, n){
+      var li = document.createElement('li');
+      li.draggable = true; li.dataset.n = n;
+      li.innerHTML = '<span class="maniglia">⋮⋮</span><img src="' + s.copertina + '" alt="">' +
+        '<span class="info"><b>' + esc(s.nome) + '</b><small>' + esc(s.cliente) + ' · ' + esc(s.anno) + '</small></span>';
+      ul.appendChild(li);
+    });
+  }
+
+  var presoO = null;
+  el('ordine').addEventListener('dragstart', function(e){
+    var li = e.target.closest('li'); if (!li) return;
+    presoO = +li.dataset.n; li.classList.add('trascina');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', String(presoO)); } catch(x){}
+  });
+  el('ordine').addEventListener('dragend', function(e){
+    var li = e.target.closest('li'); if (li) li.classList.remove('trascina');
+    presoO = null;
+  });
+  el('ordine').addEventListener('dragover', function(e){ e.preventDefault(); });
+  el('ordine').addEventListener('drop', function(e){
+    e.preventDefault();
+    var li = e.target.closest('li'); if (!li || presoO === null) return;
+    var a = presoO, b = +li.dataset.n;
+    if (a === b) return;
+    var s = schede.splice(a, 1)[0];
+    schede.splice(b, 0, s);
+    disegnaOrdine();
+  });
+
+  el('salvaOrdine').addEventListener('click', function(){
+    if (!gettone) return;
+    var nuovoOrdine = schede.map(function(s){ return s.slug; });
+    el('salvaOrdine').disabled = true;
+    dillo('statoOrdine', 'salvo l\u2019ordine…');
+    try {
+      var cambi = {};
+      ['portfolio.html', 'sorgente/index.html'].forEach(function(f){
+        var testo = fileRepo[f];
+        var bw = blocchi(testo, 'work');
+        var perSlug = {};
+        bw.forEach(function(b){
+          var m = b.testo.match(/data-pd="([a-z0-9-]+)"/);
+          if (m) perSlug[m[1]] = b.testo;
+        });
+        var mancante = nuovoOrdine.filter(function(s){ return !perSlug[s]; });
+        if (mancante.length || bw.length !== nuovoOrdine.length) throw new Error('le schede di ' + f + ' non tornano');
+        var nuovi = nuovoOrdine.map(function(s){ return perSlug[s]; });
+        // riscrivo i blocchi dal fondo
+        for (var k = bw.length - 1; k >= 0; k--){
+          testo = testo.slice(0, bw[k].inizio) + nuovi[k] + testo.slice(bw[k].fine);
+        }
+        cambi[f] = testo;
+      });
+      committa(cambi, 'Nuovo ordine delle schede nel portfolio').then(function(){
+        return caricaRepo();
+      }).then(function(){
+        dillo('statoOrdine', 'fatto. Fra due o tre minuti è online.');
+      }).catch(function(e){
+        dillo('statoOrdine', 'non ha funzionato: ' + e.message + ' — non è stato cambiato niente.', true);
+        el('salvaOrdine').disabled = false;
+      });
+    } catch(e){
+      dillo('statoOrdine', 'non ha funzionato: ' + e.message, true);
+      el('salvaOrdine').disabled = false;
+    }
+  });
+
+  // ======================= modi =======================
+
+  function mostraModo(modo, tieniForm){
+    [].forEach.call(document.querySelectorAll('.modo'), function(b){
+      b.classList.toggle('attivo', b.getAttribute('data-modo') === modo);
+    });
+    el('pannelloElenco').classList.toggle('nascosto', modo !== 'modifica');
+    el('pannelloGriglia').classList.toggle('nascosto', modo !== 'griglia');
+    el('formScheda').classList.toggle('nascosto', modo === 'griglia');
+    if (modo === 'nuova' && !tieniForm && inModifica){
+      inModifica = null;
+      immagini = [];
+      immaginiOnline = null;
+      [].forEach.call(document.querySelectorAll('#formScheda input[type=text], #formScheda input[type=number], #formScheda textarea'), function(i){ i.value = ''; });
+      [].forEach.call(document.querySelectorAll('#tagbox input'), function(i){ i.checked = false; });
+      slugToccato = false;
+      disegna(); dillo('statoSalva', '');
+    }
+    aggiornaBottone();
+  }
+
+  el('modi').addEventListener('click', function(e){
+    var b = e.target.closest('.modo'); if (!b) return;
+    mostraModo(b.getAttribute('data-modo'));
+  });
+
+  // all'avvio: se c'e un token salvato, mi collego da solo
+  (function(){
+    var salvato = localStorage.getItem(CHIAVE);
+    if (salvato){ el('token').value = salvato; collega(salvato); }
+  })();
 
 })();
 </script>
