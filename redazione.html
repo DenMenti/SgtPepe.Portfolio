@@ -962,10 +962,47 @@ Stampa: La Pieve Poligrafica — Villa Verucchio (Rn)"></textarea></label>
       var li = document.createElement('li');
       li.draggable = true; li.dataset.n = n;
       li.innerHTML = '<span class="maniglia">⋮⋮</span><img src="' + s.copertina + '" alt="">' +
-        '<span class="info"><b>' + esc(s.nome) + '</b><small>' + esc(s.cliente) + ' · ' + esc(s.anno) + '</small></span>';
+        '<span class="info"><b>' + esc(s.nome) + '</b><small>' + esc(s.cliente) + ' · ' + esc(s.anno) + '</small></span>' +
+        '<button type="button" class="via" data-cancella="' + s.slug + '" title="Cancella la scheda">×</button>';
       ul.appendChild(li);
     });
   }
+
+  el('ordine').addEventListener('click', function(e){
+    var b = e.target.closest('[data-cancella]'); if (!b || !gettone) return;
+    var slug = b.getAttribute('data-cancella');
+    var nome = ''; schede.forEach(function(s){ if (s.slug === slug) nome = s.nome; });
+    if (!confirm('Si cancella «' + nome + '» dal portfolio, galleria compresa.\nSi pu\u00f2 recuperare dalla cronologia di GitHub, ma non da qui. Procedo?')) return;
+    el('salvaOrdine').disabled = true;
+    dillo('statoOrdine', 'cancello \u00ab' + nome + '\u00bb\u2026');
+    try {
+      var cambi = {};
+      ['portfolio.html', 'sorgente/index.html'].forEach(function(f){
+        var testo = fileRepo[f];
+        var bw = blocchi(testo, 'work'), bp = blocchi(testo, 'pd');
+        var tw = null, tp = null;
+        bw.forEach(function(x){ if (x.testo.indexOf('data-pd="' + slug + '"') >= 0) tw = x; });
+        bp.forEach(function(x){ if (x.testo.indexOf('id="pd-' + slug + '"') >= 0) tp = x; });
+        if (!tw || !tp) throw new Error('in ' + f + ' non la trovo');
+        var primo = tw.inizio < tp.inizio ? tw : tp, secondo = tw.inizio < tp.inizio ? tp : tw;
+        testo = testo.slice(0, secondo.inizio) + testo.slice(secondo.fine);
+        testo = testo.slice(0, primo.inizio) + testo.slice(primo.fine);
+        cambi[f] = testo;
+      });
+      if (fileRepo._sha['schede/' + slug + '.html']) cambi['schede/' + slug + '.html'] = null;
+      committa(cambi, 'Tolta dal portfolio la scheda ' + slug).then(function(){
+        return caricaRepo();
+      }).then(function(){
+        dillo('statoOrdine', '\u00ab' + nome + '\u00bb cancellata. Fra due o tre minuti \u00e8 online.');
+      }).catch(function(x){
+        dillo('statoOrdine', 'non ha funzionato: ' + x.message + ' \u2014 non \u00e8 stato cambiato niente.', true);
+        el('salvaOrdine').disabled = false;
+      });
+    } catch(x){
+      dillo('statoOrdine', 'non ha funzionato: ' + x.message, true);
+      el('salvaOrdine').disabled = false;
+    }
+  });
 
   var presoO = null;
   el('ordine').addEventListener('dragstart', function(e){
